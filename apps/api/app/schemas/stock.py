@@ -14,3 +14,15 @@ class StockRead(BaseModel):
     summary: str | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class StockSearchResult(BaseModel):
+    ticker: str
+    name: str | None = None
+    market: str | None = None
+    quote_type: str | None = None
+
+
+class StockSearchResponse(BaseModel):
+    query: str
+    results: list[StockSearchResult]

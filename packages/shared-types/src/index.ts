@@ -14,6 +14,18 @@ export interface StockRead {
   summary: string | null;
 }
 
+export interface StockSearchResult {
+  ticker: string;
+  name: string | null;
+  market: string | null;
+  quote_type: string | null;
+}
+
+export interface StockSearchResponse {
+  query: string;
+  results: StockSearchResult[];
+}
+
 export interface ThesisDraft {
   buy_reasons: string[];
   risk_factors: string[];
@@ -87,4 +99,12 @@ export interface LLMOutputRead {
   output_payload: Record<string, unknown>;
   model_name: string | null;
   created_at: string;
+}
+
+export interface LLMOutputListResponse {
+  items: LLMOutputRead[];
+  total: number;
+  limit: number;
+  offset: number;
+  query: string | null;
 }

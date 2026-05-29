@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type {
   PositionLevel,
   StockRead,
+  StockSearchResult,
   ThesisCreate,
   ThesisDefaultsResponse,
   ThesisRead,
@@ -33,7 +34,8 @@ const emptyDraft: DraftState = {
 };
 
 export function ThesisCreationPage({ onSaved }: { onSaved: (thesis: ThesisRead) => void }) {
-  const [ticker, setTicker] = useState("");
+  const [query, setQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<StockSearchResult[]>([]);
   const [stock, setStock] = useState<StockRead | null>(null);
   const [userContext, setUserContext] = useState("");
   const [draft, setDraft] = useState<DraftState>(emptyDraft);
@@ -60,12 +62,43 @@ export function ThesisCreationPage({ onSaved }: { onSaved: (thesis: ThesisRead) 
   }
 
   async function fetchStock() {
-    if (!ticker.trim()) return;
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    setBusy("stock");
+    setNotice(null);
+    setSearchResults([]);
+    try {
+      const search = await api.searchStocks(trimmed);
+      setSearchResults(search.results);
+      const exact = search.results.find((result) => result.ticker.toLowerCase() === trimmed.toLowerCase());
+      const selected = exact ?? (search.results.length === 1 ? search.results[0] : null);
+      if (selected) {
+        await selectSearchResult(selected);
+      } else if (search.results.length > 1) {
+        setStock(null);
+        setNotice("검색 결과에서 추적할 종목을 선택해주세요.");
+      } else {
+        setStock(await api.getStock(trimmed));
+      }
+    } catch (err) {
+      try {
+        setStock(await api.getStock(trimmed));
+      } catch {
+        setNotice(err instanceof Error ? err.message : "종목 정보를 불러오지 못했습니다.");
+      }
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function selectSearchResult(result: StockSearchResult) {
     setBusy("stock");
     setNotice(null);
     try {
-      const result = await api.getStock(ticker.trim());
-      setStock(result);
+      const nextStock = await api.getStock(result.ticker);
+      setStock(nextStock);
+      setQuery(result.ticker);
+      setSearchResults([]);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "종목 정보를 불러오지 못했습니다.");
     } finally {
@@ -131,15 +164,27 @@ export function ThesisCreationPage({ onSaved }: { onSaved: (thesis: ThesisRead) 
         <div className="panel-header">
           <div>
             <h2>종목 조회</h2>
-            <p>지연/기본 market data</p>
+            <p>티커 또는 회사명으로 검색</p>
           </div>
         </div>
         <div className="inline-form">
-          <input value={ticker} onChange={(event) => setTicker(event.target.value)} placeholder="AAPL, MSFT, 005930.KS" />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="AAPL, Apple, Samsung, 005930.KS" />
           <Button onClick={() => void fetchStock()} disabled={busy === "stock"} title="종목 정보 가져오기">
             <Search size={16} /> 조회
           </Button>
         </div>
+
+        {searchResults.length > 0 ? (
+          <div className="search-results">
+            {searchResults.map((result) => (
+              <button key={result.ticker} onClick={() => void selectSearchResult(result)} title={`${result.ticker} 선택`}>
+                <strong>{result.ticker}</strong>
+                <span>{result.name ?? "회사명 없음"}</span>
+                <small>{[result.market, result.quote_type].filter(Boolean).join(" · ")}</small>
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         {stock ? (
           <dl className="stock-facts">
@@ -216,7 +261,7 @@ function EditableList({ title, values, onChange }: { title: string; values: stri
     <div className="list-editor">
       <div className="list-title">
         <h3>{title}</h3>
-        <button title={` 추가`} onClick={() => onChange([...values, ""])}>
+        <button title={`${title} 추가`} onClick={() => onChange([...values, ""])}>
           <Plus size={16} />
         </button>
       </div>
@@ -231,7 +276,7 @@ function EditableList({ title, values, onChange }: { title: string; values: stri
               onChange(next);
             }}
           />
-          <button title={` 삭제`} onClick={() => {
+          <button title={`${title} 삭제`} onClick={() => {
             const next = values.filter((_, itemIndex) => itemIndex !== index);
             onChange(next.length > 0 ? next : [""]);
           }}>
@@ -269,7 +314,7 @@ function cleanList(values: string[]) {
 
 function formatMoney(value: number | null, currency: string | null) {
   if (value === null) return "-";
-  return `${currency ?? ""} ${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}`.trim();
+  return `${currency ?? ""} ${value.toLocaleString()}`.trim();
 }
 
 function formatNumber(value: number | null) {

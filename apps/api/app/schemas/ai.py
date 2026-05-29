@@ -42,3 +42,11 @@ class LLMOutputRead(BaseModel):
     output_payload: dict
     model_name: str | None = None
     created_at: str
+
+
+class LLMOutputListResponse(BaseModel):
+    items: list[LLMOutputRead]
+    total: int
+    limit: int
+    offset: int
+    query: str | None = None

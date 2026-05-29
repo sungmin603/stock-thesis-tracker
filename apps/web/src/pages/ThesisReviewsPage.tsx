@@ -1,5 +1,5 @@
 import { ArrowLeft, Plus, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { ThesisRead, ThesisReviewRead, ThesisStatus } from "@stock-thesis-tracker/shared-types";
 import { Button } from "@stock-thesis-tracker/ui";
@@ -7,10 +7,12 @@ import { Button } from "@stock-thesis-tracker/ui";
 import { api } from "../api/client";
 
 const statuses: ThesisStatus[] = ["ACTIVE", "WEAKENED", "INVALID", "EXITED"];
+type ReviewFilter = "ALL" | ThesisStatus;
 
 export function ThesisReviewsPage({ thesis, onBack, onChanged }: { thesis: ThesisRead; onBack: () => void; onChanged: () => Promise<void> }) {
   const [reviews, setReviews] = useState<ThesisReviewRead[]>([]);
   const [status, setStatus] = useState<ThesisStatus>(thesis.status);
+  const [filter, setFilter] = useState<ReviewFilter>("ALL");
   const [reviewNote, setReviewNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -47,6 +49,9 @@ export function ThesisReviewsPage({ thesis, onBack, onChanged }: { thesis: Thesi
     void loadReviews();
   }, [thesis.id]);
 
+  const analytics = useMemo(() => buildReviewAnalytics(reviews), [reviews]);
+  const filteredReviews = filter === "ALL" ? reviews : reviews.filter((review) => review.status === filter);
+
   return (
     <section className="grid">
       <div className="panel">
@@ -61,6 +66,19 @@ export function ThesisReviewsPage({ thesis, onBack, onChanged }: { thesis: Thesi
         </div>
 
         {notice ? <div className="notice error">{notice}</div> : null}
+
+        <div className="analytics-grid">
+          <Metric label="최근 Status" value={analytics.latestStatus ?? thesis.status} />
+          <Metric label="Status 전환" value={`${analytics.transitionCount}회`} />
+          <Metric label="Review 수" value={`${reviews.length}개`} />
+          <Metric label="최근 기록" value={analytics.latestDate ? new Date(analytics.latestDate).toLocaleDateString() : "-"} />
+        </div>
+
+        <div className="status-counts">
+          {statuses.map((item) => (
+            <span className={`status status-${item.toLowerCase()}`} key={item}>{item} {analytics.counts[item] ?? 0}</span>
+          ))}
+        </div>
 
         <div className="form-row">
           <label className="field">
@@ -90,13 +108,21 @@ export function ThesisReviewsPage({ thesis, onBack, onChanged }: { thesis: Thesi
         <div className="panel-header">
           <div>
             <h2>Review 기록</h2>
-            <p>{reviews.length}개 기록</p>
+            <p>{filteredReviews.length}개 표시 / 전체 {reviews.length}개</p>
           </div>
+          <label className="compact-field">
+            <span>Filter</span>
+            <select value={filter} onChange={(event) => setFilter(event.target.value as ReviewFilter)}>
+              <option value="ALL">전체</option>
+              {statuses.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </label>
         </div>
         <div className="timeline">
           {loading && reviews.length === 0 ? <p>불러오는 중...</p> : null}
           {!loading && reviews.length === 0 ? <p>아직 review 기록이 없습니다.</p> : null}
-          {reviews.map((review) => (
+          {!loading && reviews.length > 0 && filteredReviews.length === 0 ? <p>선택한 filter에 해당하는 기록이 없습니다.</p> : null}
+          {filteredReviews.map((review) => (
             <article className="timeline-item" key={review.id}>
               <div>
                 <span className={`status status-${review.status.toLowerCase()}`}>{review.status}</span>
@@ -109,4 +135,37 @@ export function ThesisReviewsPage({ thesis, onBack, onChanged }: { thesis: Thesi
       </div>
     </section>
   );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="metric">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function buildReviewAnalytics(reviews: ThesisReviewRead[]) {
+  const ordered = [...reviews].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+  const counts = statuses.reduce<Record<ThesisStatus, number>>((acc, item) => {
+    acc[item] = 0;
+    return acc;
+  }, {} as Record<ThesisStatus, number>);
+  for (const review of reviews) {
+    counts[review.status] += 1;
+  }
+  let transitionCount = 0;
+  for (let index = 1; index < ordered.length; index += 1) {
+    if (ordered[index - 1].status !== ordered[index].status) {
+      transitionCount += 1;
+    }
+  }
+  const latest = ordered.length > 0 ? ordered[ordered.length - 1] : undefined;
+  return {
+    counts,
+    transitionCount,
+    latestStatus: latest?.status,
+    latestDate: latest?.created_at,
+  };
 }

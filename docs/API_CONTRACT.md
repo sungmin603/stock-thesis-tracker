@@ -10,9 +10,15 @@
 
 ## Stock Lookup
 
-`GET /api/stocks/{ticker}`
+`GET /api/stocks/{ticker_or_name}`
 
-Returns delayed/basic stock information. Unknown fields are `null`.
+Returns delayed/basic stock information. The path value can be a ticker or a company name. If a direct ticker lookup has no useful data, the yfinance search result is used as a fallback. Unknown fields are `null`.
+
+## Stock Search
+
+`GET /api/stocks/search?query=Apple`
+
+Returns ticker candidates for a ticker or company-name query. The frontend uses this before fetching stock detail.
 
 ## Thesis Draft
 
@@ -49,6 +55,6 @@ Returns default tracking copy grouped by thesis element. The frontend can show t
 
 ## LLM Audit
 
-`GET /api/ai/llm-outputs?limit=50`
+`GET /api/ai/llm-outputs?limit=20&offset=0&query=Apple`
 
-Returns recent LLM input/output audit records including purpose, model name, payloads, and creation time.
+Returns paginated LLM input/output audit records including purpose, model name, payloads, and creation time. `query` searches purpose, model name, and JSON payload text.

@@ -3,7 +3,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_llm_provider, get_session
 from app.models.llm_output import LLMOutput
-from app.schemas.ai import LLMOutputRead, ThesisDefaultsResponse, ThesisDraftRequest, ThesisDraftResponse
+from app.schemas.ai import (
+    LLMOutputListResponse,
+    LLMOutputRead,
+    ThesisDefaultsResponse,
+    ThesisDraftRequest,
+    ThesisDraftResponse,
+)
 from app.services.llm.base import LLMProvider
 from app.services.llm.default_templates import get_default_thesis_response
 from app.services.llm_audit_service import LLMAuditService
@@ -35,20 +41,31 @@ async def generate_thesis_draft(
     return response
 
 
-@router.get("/llm-outputs", response_model=list[LLMOutputRead])
+def _to_read(output: LLMOutput) -> LLMOutputRead:
+    return LLMOutputRead(
+        id=str(output.id),
+        purpose=output.purpose,
+        input_payload=output.input_payload,
+        output_payload=output.output_payload,
+        model_name=output.model_name,
+        created_at=output.created_at.isoformat(),
+    )
+
+
+@router.get("/llm-outputs", response_model=LLMOutputListResponse)
 async def list_llm_outputs(
-    limit: int = Query(default=50, ge=1, le=100),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    query: str | None = Query(default=None, max_length=120),
     session: AsyncSession = Depends(get_session),
-) -> list[LLMOutputRead]:
-    outputs = await LLMAuditService(session).list_outputs(limit=limit)
-    return [
-        LLMOutputRead(
-            id=str(output.id),
-            purpose=output.purpose,
-            input_payload=output.input_payload,
-            output_payload=output.output_payload,
-            model_name=output.model_name,
-            created_at=output.created_at.isoformat(),
-        )
-        for output in outputs
-    ]
+) -> LLMOutputListResponse:
+    service = LLMAuditService(session)
+    outputs = await service.list_outputs(limit=limit, offset=offset, query=query)
+    total = await service.count_outputs(query=query)
+    return LLMOutputListResponse(
+        items=[_to_read(output) for output in outputs],
+        total=total,
+        limit=limit,
+        offset=offset,
+        query=query,
+    )

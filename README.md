@@ -4,25 +4,20 @@ AI 보조 투자 thesis 기록/점검 도구입니다.
 
 이 앱은 매수, 매도, 보유 추천을 하지 않습니다. 사용자가 직접 투자 가설을 구조화하고, 기록하고, 시간이 지나며 다시 검토하기 위한 PoC입니다.
 
-## 현재 상태
+## 현재 기능
 
-- Monorepo scaffold 구성 완료
-- FastAPI 백엔드 기본 API 구현
-- React/Vite 프론트엔드 기본 화면 및 Vitest 테스트 구성
-- PostgreSQL 로컬 Docker 구성
-- Postgres 데이터는 프로젝트 내부 bind mount 사용
-- LLM provider는 defaults, OpenAI/GPT, Gemini, Claude, OpenAI-compatible 선택 가능
-- LLM API 키가 없거나 호출 실패 시 tracking 요소별 기본 문구 반환
-- Docker Compose로 API, Web, Postgres 실행 가능
-- Thesis review history API 및 프론트엔드 조회/작성 화면 추가
-- LLM output audit 로그에 사용 모델명 저장 및 관리자 조회 화면/API 추가
-- GitHub Actions CI, OpenAPI PR 체크, CD candidate workflow 추가
+- 티커 또는 회사명 기반 종목 검색
+- yfinance 기반 지연/기본 market data 조회
+- LLM 또는 기본 템플릿 기반 thesis draft 생성
+- Thesis 저장/조회/수정/삭제 API
+- Thesis review history 작성/조회 UI
+- LLM input/output audit 조회, 검색, pagination, payload diff UI
+- Docker Compose 기반 PostgreSQL, API, Web 실행
+- GitHub Actions CI, OpenAPI contract check, CD candidate workflow
 
-## 실행 방법
+## 빠른 실행
 
 처음 실행 전 환경 파일을 준비합니다. 앱과 Docker Compose는 실제 실행 시 `.env`를 읽습니다.
-
-`.env.sample`과 `.env.example`은 템플릿입니다. 둘 중 하나를 복사해서 `.env`를 만들면 됩니다.
 
 ```bash
 cp .env.sample .env
@@ -44,13 +39,6 @@ make api-dev
 
 ```bash
 make web-dev
-```
-
-로컬 pnpm으로 실행하려면 다음 명령을 사용합니다.
-
-```bash
-pnpm install
-make web-local-dev
 ```
 
 접속 주소:
@@ -78,24 +66,14 @@ make api-migrate       # Alembic migration만 실행
 프로젝트 root에서 바로 실행할 수 있습니다.
 
 ```bash
+# macOS에서 Docker Desktop이 꺼져 있다면 먼저 실행합니다.
+open -a docker
+
 docker compose up -d postgres
 docker compose run --rm api alembic upgrade head
 docker compose up api
 
 docker compose up web
-```
-
-테스트:
-
-```bash
-docker compose run --rm api python -m pytest
-docker compose run --rm web sh -c "corepack enable && pnpm install && pnpm --filter @stock-thesis-tracker/web test -- --run"
-```
-
-OpenAPI 생성:
-
-```bash
-docker compose run --rm api python -m app.main_export_openapi /contracts/openapi.json
 ```
 
 컨테이너 중지:
@@ -109,6 +87,65 @@ Postgres bind mount 데이터까지 초기화하려면:
 ```bash
 scripts/dev_reset_db.sh
 ```
+
+## 테스트와 빌드
+
+Backend test:
+
+```bash
+docker compose run --rm api python -m pytest
+```
+
+Frontend test:
+
+```bash
+docker compose run --rm web sh -c "corepack enable && pnpm install && pnpm --filter @stock-thesis-tracker/web test -- --run"
+```
+
+Frontend production build:
+
+```bash
+docker compose run --rm web sh -c "corepack enable && pnpm install && pnpm --filter @stock-thesis-tracker/web build"
+```
+
+OpenAPI 생성:
+
+```bash
+docker compose run --rm api python -m app.main_export_openapi /contracts/openapi.json
+```
+
+Web production image 로컬 빌드:
+
+```bash
+docker build -f apps/web/Dockerfile -t stock-thesis-tracker-web:local .
+```
+
+## 개발자가 현재 상태를 평가하는 방법
+
+최소 평가 checklist:
+
+```bash
+make dev-db
+make test
+make generate-openapi
+docker build -f apps/web/Dockerfile -t stock-thesis-tracker-web:local .
+```
+
+수동 기능 평가:
+
+1. Web에서 `AAPL`, `Apple`, `Samsung`, `005930.KS`처럼 ticker 또는 회사명으로 검색합니다.
+2. 검색 결과에서 종목을 선택하고 stock facts가 표시되는지 확인합니다.
+3. 투자 메모를 입력하고 thesis draft를 생성합니다.
+4. draft를 수정한 뒤 thesis를 저장합니다.
+5. Dashboard에서 저장된 thesis를 열고 review를 작성합니다.
+6. Review filter와 status transition analytics가 동작하는지 확인합니다.
+7. LLM Audit 화면에서 검색, pagination, payload diff가 동작하는지 확인합니다.
+
+평가 시 주의할 점:
+
+- yfinance 데이터는 지연/기본 데이터이며 일부 필드는 비어 있을 수 있습니다.
+- `LLM_PROVIDER=defaults`이면 외부 LLM API key 없이 한글 기본 문구가 생성됩니다.
+- AI 출력은 사용자가 검토할 초안이며 투자 조언이 아닙니다.
 
 ## 환경변수 파일
 
@@ -145,8 +182,6 @@ LLM 호출 실패 시 기본 문구로 되돌아가려면 다음 값을 유지�
 LLM_FALLBACK_TO_DEFAULTS=true
 ```
 
-기본 문구는 백엔드의 tracking 요소별 템플릿으로 관리되고, 화면의 `Defaults` 버튼과 `Default tracking prompts` 영역에서 확인할 수 있습니다.
-
 ## Docker / Postgres 데이터 위치
 
 Postgres는 named volume이 아니라 프로젝트 내부 bind mount를 사용합니다.
@@ -180,16 +215,35 @@ apps/web/              React + Vite frontend
 packages/shared-types/ TypeScript shared types
 packages/ui/           Shared UI primitives
 contracts/             OpenAPI and JSON examples
-docs/                  Product and architecture docs
+docs/                  Product, architecture, roadmap docs
 infra/postgres/        Local Postgres data/config area
 scripts/               Utility scripts
 ```
 
-## 로컬 Python 도구에 대해
+## 주요 문서
+
+- [docs/PLANS.md](docs/PLANS.md): 제품/개발 로드맵과 완료 상태
+- [docs/AGENT_TASKS.md](docs/AGENT_TASKS.md): agent 세부 작업 후보
+- [docs/API_CONTRACT.md](docs/API_CONTRACT.md): API 계약
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): 시스템 구조와 데이터 흐름
+- [docs/AI_POLICY.md](docs/AI_POLICY.md): AI 사용 원칙
+- [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md): market data provider와 데이터 전제
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): 배포 이미지와 secret/variable naming convention
+- [docs/API_CLIENT_GENERATION.md](docs/API_CLIENT_GENERATION.md): OpenAPI 기반 TypeScript client generation 검토
+- [AGENTS.md](AGENTS.md): coding agent 작업 원칙
+
+## 로컬 개발 도구
 
 표준 개발/테스트 경로는 Docker입니다.
 
 `uv`, `venv`, 로컬 `pip install`은 필수가 아닙니다. 에디터 타입체크나 빠른 로컬 테스트가 필요할 때만 선택적으로 사용하면 됩니다.
+
+로컬 pnpm으로 Web을 실행하려면 다음 명령을 사용합니다.
+
+```bash
+pnpm install
+make web-local-dev
+```
 
 ## 주의사항
 
@@ -198,11 +252,3 @@ scripts/               Utility scripts
 - yfinance 데이터는 지연/기본 데이터이며 누락될 수 있습니다.
 - AI 출력은 사용자가 검토할 초안이며 투자 조언이 아닙니다.
 - 실시간 시세나 자동매매는 PoC 범위가 아닙니다.
-
-## 다음 작업 후보
-
-- apps/web production Dockerfile 추가 및 CD workflow의 Web image push 활성화
-- 배포 환경별 secret/variable naming convention 문서화
-- thesis review history UI에 필터와 status transition analytics 추가
-- LLM audit 로그 검색, pagination, 상세 diff 보기 추가
-- OpenAPI 기반 TypeScript client generation 검토

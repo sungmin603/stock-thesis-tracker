@@ -10,6 +10,7 @@ The PoC uses `yfinance` as the first market data provider because it is easy to 
 - Some fields may be unavailable for a ticker.
 - `fast_info` is preferred when available.
 - `info` is used as a fallback.
+- Company-name search uses yfinance search to resolve likely Yahoo tickers before detail lookup.
 - Missing values should be returned as `null`, not treated as fatal errors.
 
 ## Future Providers

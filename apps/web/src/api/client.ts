@@ -1,6 +1,7 @@
 import type {
-  LLMOutputRead,
+  LLMOutputListResponse,
   StockRead,
+  StockSearchResponse,
   ThesisCreate,
   ThesisDefaultsResponse,
   ThesisDraftResponse,
@@ -29,13 +30,26 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+function queryString(params: Record<string, string | number | null | undefined>) {
+  const searchParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== null && value !== undefined && value !== "") {
+      searchParams.set(key, String(value));
+    }
+  }
+  const rendered = searchParams.toString();
+  return rendered ? `?${rendered}` : "";
+}
+
 export const api = {
-  getStock: (ticker: string) => request<StockRead>(`/api/stocks/${encodeURIComponent(ticker)}`),
+  getStock: (tickerOrName: string) => request<StockRead>(`/api/stocks/${encodeURIComponent(tickerOrName)}`),
+  searchStocks: (query: string) => request<StockSearchResponse>(`/api/stocks/search${queryString({ query })}`),
   listTheses: () => request<ThesisRead[]>("/api/theses"),
   createThesis: (payload: ThesisCreate) =>
     request<ThesisRead>("/api/theses", { method: "POST", body: JSON.stringify(payload) }),
   getThesisDefaults: () => request<ThesisDefaultsResponse>("/api/ai/thesis-defaults"),
-  listLLMOutputs: (limit = 50) => request<LLMOutputRead[]>(`/api/ai/llm-outputs?limit=${limit}`),
+  listLLMOutputs: (params: { limit?: number; offset?: number; query?: string } = {}) =>
+    request<LLMOutputListResponse>(`/api/ai/llm-outputs${queryString({ limit: params.limit ?? 20, offset: params.offset ?? 0, query: params.query })}`),
   listThesisReviews: (thesisId: string) =>
     request<ThesisReviewRead[]>(`/api/theses/${thesisId}/reviews`),
   createThesisReview: (thesisId: string, payload: ThesisReviewCreate) =>
