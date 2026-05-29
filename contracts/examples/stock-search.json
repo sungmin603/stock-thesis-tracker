@@ -1,0 +1,12 @@
+{
+  "ticker": "AAPL",
+  "name": "Apple Inc.",
+  "market": "US",
+  "currency": "USD",
+  "current_price": 190.12,
+  "previous_close": 188.5,
+  "market_cap": 2900000000000,
+  "sector": "Technology",
+  "industry": "Consumer Electronics",
+  "summary": "Consumer electronics and services company."
+}

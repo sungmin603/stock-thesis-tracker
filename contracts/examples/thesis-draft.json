@@ -1,0 +1,11 @@
+{
+  "ticker": "AAPL",
+  "draft": {
+    "buy_reasons": ["Durable ecosystem may support recurring revenue."],
+    "risk_factors": ["Valuation may reduce future return potential."],
+    "exit_conditions": ["Review if product demand weakens for multiple quarters."],
+    "expected_period": "1-3 years",
+    "review_checkpoints": ["Review revenue mix and margin trend each quarter."],
+    "disclaimer": "This is not investment advice. It is a structured draft for user review."
+  }
+}

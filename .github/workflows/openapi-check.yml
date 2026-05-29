@@ -1,0 +1,26 @@
+name: OpenAPI Contract Check
+
+on:
+  pull_request:
+    paths:
+      - 'apps/api/**'
+      - 'contracts/openapi.json'
+      - '.github/workflows/openapi-check.yml'
+
+jobs:
+  openapi:
+    name: Ensure OpenAPI is current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install API dependencies
+        working-directory: apps/api
+        run: python -m pip install -e '.[dev]'
+      - name: Generate OpenAPI
+        working-directory: apps/api
+        run: python -m app.main_export_openapi ../../contracts/openapi.json
+      - name: Check for contract diff
+        run: git diff --exit-code contracts/openapi.json

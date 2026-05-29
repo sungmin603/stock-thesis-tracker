@@ -1,0 +1,10 @@
+{
+  "name": "stock-thesis-tracker",
+  "private": true,
+  "scripts": {
+    "dev:web": "pnpm --filter @stock-thesis-tracker/web dev",
+    "build:web": "pnpm --filter @stock-thesis-tracker/web build",
+    "lint:web": "pnpm --filter @stock-thesis-tracker/web lint"
+  },
+  "packageManager": "pnpm@9.12.0"
+}
